@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Mathematics of Guessing — an interactive essay</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+  :root{
+    --navy:#1e3a52;
+    --navy-deep:#132a3d;
+    --accent:#3b7ea1;
+    --green:#2e7d52;
+    --red:#b23a3a;
+    --gold:#c9973f;
+    --paper:#faf7f2;
+    --paper-dim:#f0ebe1;
+    --ink:#232323;
+    --ink-soft:#5b5b5b;
+    --line:#d9d2c3;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    line-height:1.6;
+  }
+  h1,h2,h3{
+    font-family:Georgia,"Times New Roman",serif;
+    font-weight:700;
+    color:var(--navy-deep);
+    margin:0 0 .3em 0;
+  }
+  .mono{font-family:"SFMono-Regular",Consolas,Menlo,monospace;}
+  section{
+    max-width:920px;
+    margin:0 auto;
+    padding:90px 28px;
+    border-bottom:1px solid var(--line);
+  }
+  section.hero{
+    max-width:100%;
+    min-height:92vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    background:radial-gradient(ellipse at 50% 30%, #21486a 0%, var(--navy-deep) 65%, #0e1f2d 100%);
+    color:#fff;
+    border-bottom:none;
+    padding:40px 24px;
+  }
+  .hero h1{
+    color:#fff;
+    font-size:clamp(2.1rem,5vw,3.6rem);
+    max-width:900px;
+    line-height:1.15;
+  }
+  .hero p.kicker{
+    text-transform:uppercase;
+    letter-spacing:.14em;
+    font-size:.78rem;
+    color:#9fc4dd;
+    margin-bottom:18px;
+    font-weight:600;
+  }
+  .hero p.sub{
+    max-width:620px;
+    color:#d7e3ea;
+    font-size:1.15rem;
+    margin-top:18px;
+  }
+  .hero-number{
+    margin-top:46px;
+    font-family:Georgia,serif;
+    font-size:clamp(3.2rem,10vw,5.5rem);
+    font-weight:700;
+    color:#8fe0b8;
+    text-shadow:0 0 40px rgba(143,224,184,.35);
+  }
+  .hero-number-label{
+    font-size:.85rem;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:#9fc4dd;
+    margin-top:-8px;
+  }
+  .scrolldown{
+    margin-top:56px;
+    font-size:.8rem;
+    color:#9fc4dd;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    animation:bob 1.8s ease-in-out infinite;
+  }
+  @keyframes bob{0%,100%{transform:translateY(0);}50%{transform:translateY(8px);}}
+
+  .eyebrow{
+    display:inline-block;
+    font-size:.75rem;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:var(--accent);
+    font-weight:700;
+    margin-bottom:10px;
+  }
+  .scene{
+    opacity:0;
+    transform:translateY(22px);
+    transition:opacity .7s ease, transform .7s ease;
+  }
+  .scene.visible{opacity:1; transform:translateY(0);}
+
+  p{color:var(--ink); font-size:1.08rem;}
+  p.lede{font-size:1.22rem; color:#3a3a3a;}
+
+  .panel{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:28px 30px;
+    margin:30px 0;
+    box-shadow:0 2px 18px rgba(30,58,82,.06);
+  }
+  .controls{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(220px,1fr));
+    gap:22px 30px;
+    margin:18px 0 6px 0;
+  }
+  .control label{
+    display:flex;
+    justify-content:space-between;
+    font-size:.85rem;
+    font-weight:600;
+    color:var(--navy);
+    margin-bottom:6px;
+  }
+  .control label .val{
+    font-family:"SFMono-Regular",Consolas,Menlo,monospace;
+    color:var(--accent);
+    font-weight:700;
+  }
+  input[type=range]{
+    width:100%;
+    accent-color:var(--accent);
+    height:6px;
+  }
+  .readout-row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:14px;
+    margin-top:22px;
+  }
+  .readout{
+    flex:1 1 160px;
+    background:var(--paper-dim);
+    border-radius:10px;
+    padding:14px 16px;
+    text-align:center;
+  }
+  .readout .num{
+    font-family:Georgia,serif;
+    font-weight:700;
+    font-size:1.9rem;
+    color:var(--navy-deep);
+  }
+  .readout .lbl{
+    font-size:.72rem;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-top:2px;
+  }
+  .readout.good .num{color:var(--green);}
+  .readout.bad .num{color:var(--red);}
+
+  .formula{
+    text-align:center;
+    font-family:Georgia,serif;
+    font-style:italic;
+    font-size:1.15rem;
+    color:var(--navy-deep);
+    background:var(--paper-dim);
+    border-radius:10px;
+    padding:16px;
+    margin:20px 0;
+  }
+  svg{width:100%; height:auto; display:block; overflow:visible;}
+  .axis text{fill:var(--ink-soft); font-size:.72rem;}
+  .axis path, .axis line{stroke:var(--line);}
+  .gridline{stroke:var(--line); stroke-dasharray:2,3;}
+
+  .btnrow{display:flex; gap:8px; flex-wrap:wrap; margin:14px 0;}
+  .btnrow button{
+    border:1.5px solid var(--accent);
+    background:#fff;
+    color:var(--accent);
+    padding:8px 16px;
+    border-radius:999px;
+    font-weight:700;
+    cursor:pointer;
+    font-size:.88rem;
+    transition:.15s;
+  }
+  .btnrow button.active, .btnrow button:hover{
+    background:var(--accent);
+    color:#fff;
+  }
+  .callout{
+    border-left:4px solid var(--gold);
+    background:#fdf7ea;
+    padding:14px 18px;
+    border-radius:0 8px 8px 0;
+    font-size:.98rem;
+    margin:20px 0;
+  }
+  .decision-banner{
+    text-align:center;
+    font-family:Georgia,serif;
+    font-weight:700;
+    font-size:1.5rem;
+    border-radius:12px;
+    padding:22px;
+    margin:24px 0;
+    transition:background .3s, color .3s;
+  }
+  .final-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:30px;
+  }
+  @media(max-width:720px){.final-grid{grid-template-columns:1fr;}}
+  footer{
+    text-align:center;
+    padding:60px 24px 90px;
+    color:var(--ink-soft);
+    font-size:.9rem;
+  }
+  footer a{color:var(--accent);}
+  .tag{
+    display:inline-block;
+    background:var(--paper-dim);
+    border-radius:6px;
+    padding:2px 8px;
+    font-family:"SFMono-Regular",Consolas,Menlo,monospace;
+    font-size:.85rem;
+  }
+  .stickybar{
+    position:sticky;
+    top:0;
+    z-index:50;
+    background:rgba(250,247,242,.92);
+    backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--line);
+    padding:10px 24px;
+    display:flex;
+    justify-content:center;
+    gap:26px;
+    font-size:.8rem;
+    font-weight:700;
+    color:var(--navy);
+  }
+  .stickybar span{color:var(--accent); font-family:"SFMono-Regular",Consolas,Menlo,monospace;}
+</style>
+</head>
+<body>
+
+<div class="stickybar">
+  <div>Reward r = <span id="bar-r">4</span></div>
+  <div>Penalty p_abs = <span id="bar-p">1</span></div>
+  <div>Shared across every section below ↓</div>
+</div>
+
+<section class="hero">
+  <p class="kicker">An interactive companion to the paper</p>
+  <h1>The Mathematics of Guessing</h1>
+  <p class="sub">Negative-marking exams come with folk wisdom: "only guess if you're fairly sure."
+    Nobody ever checks that against the actual scoring math. This does — and you can change
+    the numbers yourself as you go.</p>
+  <div class="hero-number" id="hero-ev">+0.25</div>
+  <div class="hero-number-label">expected value of a totally blind guess, JEE scheme</div>
+  <div class="scrolldown">scroll to play with it ↓</div>
+</section>
+
+<!-- PHASE 1 -->
+<section id="phase1">
+  <div class="scene">
+    <span class="eyebrow">Phase 1 — The blind guess</span>
+    <h2>Is guessing with zero information ever smart?</h2>
+    <p class="lede">A question has n = 4 options, you have no idea which is correct, and the exam
+      punishes wrong answers. Set the reward and penalty below and watch whether blind guessing
+      is worth it.</p>
+
+    <div class="panel">
+      <div class="controls">
+        <div class="control">
+          <label>Reward for a correct answer <span class="val" id="p1-r-val">+4</span></label>
+          <input type="range" id="p1-r" min="1" max="8" step="1" value="4">
+        </div>
+        <div class="control">
+          <label>Penalty for a wrong answer <span class="val" id="p1-p-val">−1</span></label>
+          <input type="range" id="p1-p" min="0" max="6" step="0.5" value="1">
+        </div>
+      </div>
+      <div class="formula" id="p1-formula">EV = (1/4)(+4) + (3/4)(−1) = +0.25</div>
+      <div id="p1-svg-wrap"><svg id="p1-svg" viewBox="0 0 760 90"></svg></div>
+      <div class="readout-row">
+        <div class="readout" id="p1-readout">
+          <div class="num" id="p1-ev">+0.25</div>
+          <div class="lbl">Expected value per question</div>
+        </div>
+        <div class="readout">
+          <div class="num" id="p1-verdict">Guess</div>
+          <div class="lbl">Recommendation at these settings</div>
+        </div>
+      </div>
+      <p class="callout">Notice what's missing from that calculation: the real probability the
+        stock — sorry, the <em>answer</em> — is right. Pricing this decision never required a
+        forecast, only the reward-to-penalty ratio you just set with the sliders.</p>
+    </div>
+  </div>
+</section>
+
+<!-- PHASE 2 -->
+<section id="phase2">
+  <div class="scene">
+    <span class="eyebrow">Phase 2 — Partial elimination</span>
+    <h2>What happens once you can rule an option out?</h2>
+    <p class="lede">Real questions are rarely a complete blank. Pick how many options remain
+      after you eliminate the obviously-wrong ones, and watch the expected value change — using
+      whatever reward and penalty you left set above.</p>
+
+    <div class="panel">
+      <div class="btnrow" id="p2-buttons">
+        <button data-n="4" class="active">4 remaining</button>
+        <button data-n="3">3 remaining</button>
+        <button data-n="2">2 remaining</button>
+        <button data-n="1">1 remaining</button>
+      </div>
+      <svg id="p2-svg" viewBox="0 0 760 320"></svg>
+      <div class="formula" id="p2-formula">n* = r / p_abs + 1</div>
+      <div class="readout-row">
+        <div class="readout" id="p2-readout">
+          <div class="num" id="p2-ev">+0.25</div>
+          <div class="lbl">EV at this many options remaining</div>
+        </div>
+        <div class="readout">
+          <div class="num" id="p2-nstar">5</div>
+          <div class="lbl">Breakeven n* (guess whenever n ≤ n*)</div>
+        </div>
+      </div>
+      <p class="callout" id="p2-callout">With the default JEE scheme, n* = 5 is already above
+        the maximum of 4 options — so this scheme never actually requires elimination before
+        guessing. Try dragging the penalty slider above past 2× the reward to see the folk rule
+        start to matter for real.</p>
+    </div>
+  </div>
+</section>
+
+<!-- PHASE 3 -->
+<section id="phase3">
+  <div class="scene">
+    <span class="eyebrow">Phase 3 — Bayesian updating</span>
+    <h2>Confidence isn't binary — treat it like a probability</h2>
+    <p class="lede">Instead of "I know it" or "I don't," start with a real prior belief across four
+      options (A/B/C/D), then update it on a signal — "option B looks wrong" — of a given
+      reliability. Watch the bars move.</p>
+
+    <div class="panel">
+      <div class="controls">
+        <div class="control">
+          <label>Prior belief in A <span class="val" id="p3-prior-val">70%</span></label>
+          <input type="range" id="p3-prior" min="0.25" max="0.9" step="0.01" value="0.70">
+        </div>
+        <div class="control">
+          <label>Signal reliability <span class="val" id="p3-rel-val">80%</span></label>
+          <input type="range" id="p3-rel" min="0.5" max="0.99" step="0.01" value="0.80">
+        </div>
+      </div>
+      <svg id="p3-svg" viewBox="0 0 760 300"></svg>
+      <div class="readout-row">
+        <div class="readout good" id="p3-readout">
+          <div class="num" id="p3-ev">+2.78</div>
+          <div class="lbl">EV of answering A, Bayesian-informed</div>
+        </div>
+        <div class="readout">
+          <div class="num" id="p3-flat">+0.25</div>
+          <div class="lbl">EV of a flat, uninformed guess</div>
+        </div>
+        <div class="readout">
+          <div class="num" id="p3-multiple">11.1×</div>
+          <div class="lbl">How much more the update is worth</div>
+        </div>
+      </div>
+      <p class="callout">The threshold for committing to an answer is <span class="tag"
+        id="p3-threshold">p* = 20%</span> under the reward/penalty you set in Phase 1 — lower than
+        the naive 25% "at least one in four" instinct, because a wrong guess costs less than a
+        right one pays.</p>
+    </div>
+  </div>
+</section>
+
+<!-- PHASE 4 -->
+<section id="phase4">
+  <div class="scene">
+    <span class="eyebrow">Phase 4 — Time allocation</span>
+    <h2>When should you stop working a question and move on?</h2>
+    <p class="lede">Confidence grows with time spent, but with diminishing returns. Set how fast
+      it grows and how good the rest of the exam looks (the outside rate, R*), and see exactly
+      when the model says to move on.</p>
+
+    <div class="panel">
+      <div class="controls">
+        <div class="control">
+          <label>Starting confidence p0 <span class="val" id="p4-p0-val">25%</span></label>
+          <input type="range" id="p4-p0" min="0.1" max="0.5" step="0.01" value="0.25">
+        </div>
+        <div class="control">
+          <label>Confidence ceiling pmax <span class="val" id="p4-pmax-val">85%</span></label>
+          <input type="range" id="p4-pmax" min="0.5" max="0.99" step="0.01" value="0.85">
+        </div>
+        <div class="control">
+          <label>Time constant τ (min) <span class="val" id="p4-tau-val">3.0</span></label>
+          <input type="range" id="p4-tau" min="0.5" max="8" step="0.1" value="3">
+        </div>
+        <div class="control">
+          <label>Outside rate R* (marks/min) <span class="val" id="p4-rstar-val">0.10</span></label>
+          <input type="range" id="p4-rstar" min="0.005" max="0.25" step="0.005" value="0.10">
+        </div>
+      </div>
+      <svg id="p4-svg" viewBox="0 0 760 340"></svg>
+      <div class="readout-row">
+        <div class="readout" id="p4-readout">
+          <div class="num" id="p4-tstar">2.08</div>
+          <div class="lbl">Optimal stopping time t* (minutes)</div>
+        </div>
+        <div class="readout">
+          <div class="num" id="p4-ceiling">0.200</div>
+          <div class="lbl">Max marginal rate, (pmax−p0)/τ</div>
+        </div>
+      </div>
+      <p class="callout">Push R* above the ceiling shown on the right and t* collapses to zero —
+        once the rest of the exam is a better use of a minute than this question, the model says
+        to leave immediately, no matter how close you feel to solving it.</p>
+    </div>
+  </div>
+</section>
+
+<!-- FINALE -->
+<section id="finale">
+  <div class="scene">
+    <span class="eyebrow">Put it all together</span>
+    <h2>Your decision, right now</h2>
+    <p class="lede">One question, every lever at once. Set your situation and get a single
+      recommendation out the other end.</p>
+
+    <div class="panel final-grid">
+      <div>
+        <div class="controls" style="grid-template-columns:1fr;">
+          <div class="control">
+            <label>Options remaining <span class="val" id="f-n-val">4</span></label>
+            <input type="range" id="f-n" min="1" max="4" step="1" value="4">
+          </div>
+          <div class="control">
+            <label>Your honest confidence in your top pick <span class="val" id="f-conf-val">25%</span></label>
+            <input type="range" id="f-conf" min="0.1" max="0.99" step="0.01" value="0.25">
+          </div>
+          <div class="control">
+            <label>Minutes already spent on it <span class="val" id="f-t-val">0.0</span></label>
+            <input type="range" id="f-t" min="0" max="10" step="0.1" value="0">
+          </div>
+          <div class="control">
+            <label>How good the rest of the exam looks (R*) <span class="val" id="f-rstar-val">0.10</span></label>
+            <input type="range" id="f-rstar" min="0.005" max="0.25" step="0.005" value="0.10">
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="decision-banner" id="f-banner">Guess — EV = +0.25</div>
+        <div class="readout-row">
+          <div class="readout" id="f-readout-ev">
+            <div class="num" id="f-ev">+0.25</div>
+            <div class="lbl">Expected value of answering now</div>
+          </div>
+          <div class="readout">
+            <div class="num" id="f-marginal">0.200</div>
+            <div class="lbl">Marginal EV/min if you keep working</div>
+          </div>
+        </div>
+        <p class="callout" id="f-explain">Your confidence (25%) already clears the threshold for
+          this reward/penalty ratio, and the marginal rate of extra work still beats the outside
+          rate — so answer now.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  Built as an interactive companion to <em>The Mathematics of Guessing: An Expected Value and
+  Bayesian Model for Negative-Marking Exams</em>. Every number here is computed live from the same
+  closed-form formulas in the paper — nothing is pre-baked or looked up from a table.
+</footer>
+
+<script>
+// ============================================================
+// Shared global state: reward / penalty carry across sections
+// ============================================================
+const state = { r: 4, p_abs: 1 };
+
+function evFlat(n, r, p_abs){ return (r - (n-1)*p_abs) / n; }
+function nStar(r, p_abs){ return r/p_abs + 1; }
+function evConf(p, r, p_abs){ return p*r - (1-p)*p_abs; }
+function pStar(r, p_abs){ return p_abs/(r+p_abs); }
+function pOfT(t, p0, pmax, tau){ return p0 + (pmax-p0)*(1-Math.exp(-t/tau)); }
+function evOfT(t, p0, pmax, tau, r, p_abs){ return pOfT(t,p0,pmax,tau)*(r+p_abs) - p_abs; }
+function marginalRate(t, p0, pmax, tau){ return (pmax-p0)/tau * Math.exp(-t/tau); }
+function tStar(rstar, p0, pmax, tau){
+  const ceiling = (pmax-p0)/tau;
+  if (rstar >= ceiling) return 0;
+  return -tau * Math.log(rstar/ceiling);
+}
+const fmt = d3.format("+.2f");
+const fmt0 = d3.format(".2f");
+const pct = d3.format(".0%");
+
+// ============================================================
+// Scroll reveal
+// ============================================================
+const io = new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{ if(e.isIntersecting) e.target.classList.add('visible'); });
+}, {threshold:0.15});
+document.querySelectorAll('.scene').forEach(s=>io.observe(s));
+
+// ============================================================
+// PHASE 1
+// ============================================================
+const p1r = document.getElementById('p1-r');
+const p1p = document.getElementById('p1-p');
+const p1svg = d3.select('#p1-svg');
+const p1x = d3.scaleLinear().domain([-6,8]).range([20,740]);
+
+function renderP1(){
+  const r = +p1r.value, p_abs = +p1p.value;
+  state.r = r; state.p_abs = p_abs;
+  document.getElementById('p1-r-val').textContent = '+'+r;
+  document.getElementById('p1-p-val').textContent = '−'+p_abs;
+  document.getElementById('bar-r').textContent = r;
+  document.getElementById('bar-p').textContent = p_abs;
+
+  const ev = evFlat(4, r, p_abs);
+  document.getElementById('p1-formula').textContent =
+    `EV = (1/4)(+${r}) + (3/4)(−${p_abs}) = ${fmt(ev)}`;
+  document.getElementById('p1-ev').textContent = fmt(ev);
+  document.getElementById('p1-ev').parentElement.classList.toggle('good', ev>0);
+  document.getElementById('p1-ev').parentElement.classList.toggle('bad', ev<=0);
+  document.getElementById('p1-verdict').textContent = ev>0 ? 'Guess' : (ev===0 ? 'Indifferent' : 'Skip');
+  document.getElementById('p1-verdict').style.color = ev>0 ? 'var(--green)' : (ev===0 ? 'var(--ink)' : 'var(--red)');
+
+  document.getElementById('hero-ev').textContent = fmt(evFlat(4,4,1));
+
+  // bar viz: zero-centered bar showing ev
+  p1svg.selectAll('*').remove();
+  p1svg.append('line').attr('x1',p1x(0)).attr('x2',p1x(0)).attr('y1',10).attr('y2',80)
+    .attr('stroke','var(--line)');
+  const barColor = ev>0 ? 'var(--green)' : 'var(--red)';
+  const x0 = p1x(0), x1 = p1x(ev);
+  p1svg.append('rect')
+    .attr('x', Math.min(x0,x1)).attr('y', 30).attr('height', 30)
+    .attr('width', Math.max(2,Math.abs(x1-x0)))
+    .attr('fill', barColor).attr('rx',4)
+    .attr('opacity',0.85);
+  p1svg.append('text').attr('x',p1x(-6)).attr('y',95).attr('font-size',11).attr('fill','var(--ink-soft)').text('−6');
+  p1svg.append('text').attr('x',p1x(8)-14).attr('y',95).attr('font-size',11).attr('fill','var(--ink-soft)').text('+8');
+  p1svg.append('text').attr('x',p1x(ev)).attr('y',22).attr('text-anchor','middle')
+    .attr('font-size',13).attr('font-weight',700).attr('fill',barColor).text(fmt(ev));
+
+  renderP2(); renderP3(); renderP4(); renderFinale();
+}
+p1r.addEventListener('input', renderP1);
+p1p.addEventListener('input', renderP1);
+
+// ============================================================
+// PHASE 2
+// ============================================================
+let p2n = 4;
+const p2svg = d3.select('#p2-svg');
+document.querySelectorAll('#p2-buttons button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('#p2-buttons button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    p2n = +btn.dataset.n;
+    renderP2();
+  });
+});
+
+function renderP2(){
+  const r = state.r, p_abs = state.p_abs;
+  const ns = [4,3,2,1];
+  const evs = ns.map(n=>evFlat(n,r,p_abs));
+  const nst = nStar(r,p_abs);
+
+  document.getElementById('p2-formula').textContent =
+    `n* = ${r} / ${p_abs} + 1 = ${fmt0(nst)}`;
+  const evNow = evFlat(p2n, r, p_abs);
+  document.getElementById('p2-ev').textContent = fmt(evNow);
+  document.getElementById('p2-ev').parentElement.classList.toggle('good', evNow>0);
+  document.getElementById('p2-ev').parentElement.classList.toggle('bad', evNow<=0);
+  document.getElementById('p2-nstar').textContent = fmt0(nst);
+
+  document.getElementById('p2-callout').textContent = nst >= 4
+    ? `With r=${r} and p_abs=${p_abs}, n* = ${fmt0(nst)} is at or above the maximum of 4 options — this scheme never actually requires elimination before guessing.`
+    : `With r=${r} and p_abs=${p_abs}, n* = ${fmt0(nst)} — you need to eliminate down to ${Math.floor(nst)} option(s) or fewer before guessing turns worthwhile.`;
+
+  const x = d3.scaleBand().domain(ns.map(String)).range([50,720]).padding(0.35);
+  const yMin = Math.min(0, d3.min(evs))-0.5, yMax = Math.max(1, d3.max(evs))+0.5;
+  const y = d3.scaleLinear().domain([yMin,yMax]).range([270,30]);
+
+  p2svg.selectAll('*').remove();
+  p2svg.append('g').attr('class','gridline').selectAll('line')
+    .data(y.ticks(5)).enter().append('line')
+    .attr('x1',40).attr('x2',730).attr('y1',d=>y(d)).attr('y2',d=>y(d))
+    .attr('class','gridline');
+
+  p2svg.append('line').attr('x1',40).attr('x2',730).attr('y1',y(0)).attr('y2',y(0)).attr('stroke','#999');
+
+  ns.forEach((n,i)=>{
+    const ev = evs[i];
+    const isSel = n===p2n;
+    p2svg.append('rect')
+      .attr('x', x(String(n))).attr('width', x.bandwidth())
+      .attr('y', Math.min(y(0),y(ev))).attr('height', Math.abs(y(ev)-y(0)))
+      .attr('fill', ev>0 ? 'var(--green)' : 'var(--red)')
+      .attr('opacity', isSel ? 0.95 : 0.35)
+      .attr('rx',4)
+      .attr('stroke', isSel ? 'var(--navy-deep)' : 'none').attr('stroke-width',2);
+    p2svg.append('text')
+      .attr('x', x(String(n))+x.bandwidth()/2).attr('y', y(ev) + (ev>=0? -8: 18))
+      .attr('text-anchor','middle').attr('font-size',12).attr('font-weight',700)
+      .attr('fill','var(--navy-deep)').text(fmt(ev));
+    p2svg.append('text')
+      .attr('x', x(String(n))+x.bandwidth()/2).attr('y', 290)
+      .attr('text-anchor','middle').attr('font-size',12).attr('fill','var(--ink-soft)')
+      .text(n+' left');
+  });
+
+  p2svg.append('g').attr('class','axis')
+    .attr('transform','translate(35,0)')
+    .call(d3.axisLeft(y).ticks(5));
+}
+
+// ============================================================
+// PHASE 3
+// ============================================================
+const p3prior = document.getElementById('p3-prior');
+const p3rel = document.getElementById('p3-rel');
+const p3svg = d3.select('#p3-svg');
+
+function renderP3(){
+  const priorA = +p3prior.value;
+  const rel = +p3rel.value;
+  const priorOther = (1-priorA)/3;
+  document.getElementById('p3-prior-val').textContent = pct(priorA);
+  document.getElementById('p3-rel-val').textContent = pct(rel);
+
+  // unnormalized: A,C,D get 'rel' (B is wrong likelihood), B gets (1-rel)
+  const unnorm = {A: priorA*rel, B: priorOther*(1-rel), C: priorOther*rel, D: priorOther*rel};
+  const total = unnorm.A+unnorm.B+unnorm.C+unnorm.D;
+  const post = {A: unnorm.A/total, B: unnorm.B/total, C: unnorm.C/total, D: unnorm.D/total};
+
+  const r = state.r, p_abs = state.p_abs;
+  const evBayes = evConf(post.A, r, p_abs);
+  const evFlatGuess = evFlat(4, r, p_abs);
+  document.getElementById('p3-ev').textContent = fmt(evBayes);
+  document.getElementById('p3-flat').textContent = fmt(evFlatGuess);
+  document.getElementById('p3-multiple').textContent =
+    (evFlatGuess>0 ? (evBayes/evFlatGuess).toFixed(1)+'×' : '—');
+  document.getElementById('p3-threshold').textContent = `p* = ${pct(pStar(r,p_abs))}`;
+
+  const data = ['A','B','C','D'].map(k=>({
+    key:k, prior: k==='A'?priorA:priorOther, post: post[k]
+  }));
+
+  const x0 = d3.scaleBand().domain(['A','B','C','D']).range([50,730]).padding(0.3);
+  const x1 = d3.scaleBand().domain(['prior','post']).range([0,x0.bandwidth()]).padding(0.12);
+  const y = d3.scaleLinear().domain([0,1]).range([250,30]);
+
+  p3svg.selectAll('*').remove();
+  p3svg.append('g').attr('class','gridline').selectAll('line')
+    .data(y.ticks(5)).enter().append('line')
+    .attr('x1',40).attr('x2',740).attr('y1',d=>y(d)).attr('y2',d=>y(d));
+
+  data.forEach(d=>{
+    p3svg.append('rect')
+      .attr('x', x0(d.key)+x1('prior')).attr('width', x1.bandwidth())
+      .attr('y', y(d.prior)).attr('height', 250-y(d.prior))
+      .attr('fill','#9fb8c8').attr('rx',3);
+    p3svg.append('rect')
+      .attr('x', x0(d.key)+x1('post')).attr('width', x1.bandwidth())
+      .attr('y', y(d.post)).attr('height', 250-y(d.post))
+      .attr('fill', d.key==='A' ? 'var(--green)' : 'var(--navy)').attr('rx',3);
+    p3svg.append('text')
+      .attr('x', x0(d.key)+x1.bandwidth()).attr('y', 270)
+      .attr('text-anchor','middle').attr('font-size',13).attr('font-weight',700)
+      .attr('fill','var(--navy-deep)').text(d.key);
+    p3svg.append('text')
+      .attr('x', x0(d.key)+x1('post')+x1.bandwidth()/2).attr('y', y(d.post)-6)
+      .attr('text-anchor','middle').attr('font-size',10.5).attr('fill','var(--navy-deep)')
+      .text(pct(d.post));
+  });
+
+  p3svg.append('g').attr('class','axis').attr('transform','translate(35,0)')
+    .call(d3.axisLeft(y).ticks(5).tickFormat(d3.format(".0%")));
+
+  // legend
+  p3svg.append('rect').attr('x',560).attr('y',6).attr('width',12).attr('height',12).attr('fill','#9fb8c8');
+  p3svg.append('text').attr('x',578).attr('y',16).attr('font-size',11).attr('fill','var(--ink-soft)').text('Prior');
+  p3svg.append('rect').attr('x',640).attr('y',6).attr('width',12).attr('height',12).attr('fill','var(--navy)');
+  p3svg.append('text').attr('x',658).attr('y',16).attr('font-size',11).attr('fill','var(--ink-soft)').text('Posterior');
+}
+p3prior.addEventListener('input', renderP3);
+p3rel.addEventListener('input', renderP3);
+
+// ============================================================
+// PHASE 4
+// ============================================================
+const p4p0 = document.getElementById('p4-p0');
+const p4pmax = document.getElementById('p4-pmax');
+const p4tau = document.getElementById('p4-tau');
+const p4rstar = document.getElementById('p4-rstar');
+const p4svg = d3.select('#p4-svg');
+
+function renderP4(){
+  const p0 = +p4p0.value, pmax = +p4pmax.value, tau = +p4tau.value, rstar = +p4rstar.value;
+  const r = state.r, p_abs = state.p_abs;
+  document.getElementById('p4-p0-val').textContent = pct(p0);
+  document.getElementById('p4-pmax-val').textContent = pct(pmax);
+  document.getElementById('p4-tau-val').textContent = tau.toFixed(1);
+  document.getElementById('p4-rstar-val').textContent = rstar.toFixed(3);
+
+  const ceiling = (pmax-p0)/tau;
+  const tst = tStar(rstar, p0, pmax, tau);
+  document.getElementById('p4-tstar').textContent = tst.toFixed(2);
+  document.getElementById('p4-ceiling').textContent = ceiling.toFixed(3);
+
+  const ts = d3.range(0,10.01,0.1);
+  const evData = ts.map(t=>evOfT(t,p0,pmax,tau,r,p_abs));
+  const mData = ts.map(t=>marginalRate(t,p0,pmax,tau));
+
+  const x = d3.scaleLinear().domain([0,10]).range([50,730]);
+  const yEv = d3.scaleLinear().domain([Math.min(0,d3.min(evData)), d3.max(evData)*1.1]).range([300,30]);
+  const yM = d3.scaleLinear().domain([0, Math.max(ceiling, d3.max(mData))*1.15]).range([300,30]);
+
+  p4svg.selectAll('*').remove();
+  p4svg.append('g').attr('class','gridline').selectAll('line')
+    .data(yEv.ticks(5)).enter().append('line')
+    .attr('x1',40).attr('x2',740).attr('y1',d=>yEv(d)).attr('y2',d=>yEv(d));
+
+  const lineEv = d3.line().x((d,i)=>x(ts[i])).y(d=>yEv(d));
+  const lineM = d3.line().x((d,i)=>x(ts[i])).y(d=>yM(d));
+
+  p4svg.append('path').datum(evData).attr('d',lineEv).attr('fill','none')
+    .attr('stroke','var(--navy)').attr('stroke-width',2.5);
+  p4svg.append('path').datum(mData).attr('d',lineM).attr('fill','none')
+    .attr('stroke','var(--red)').attr('stroke-width',2.5).attr('stroke-dasharray','5,3');
+
+  if(tst>0 && tst<=10){
+    p4svg.append('line').attr('x1',x(tst)).attr('x2',x(tst)).attr('y1',30).attr('y2',300)
+      .attr('stroke','var(--gold)').attr('stroke-width',2);
+    p4svg.append('text').attr('x',x(tst)+6).attr('y',44).attr('font-size',12).attr('font-weight',700)
+      .attr('fill','var(--gold)').text('t* = '+tst.toFixed(2)+' min');
+  }
+
+  p4svg.append('g').attr('class','axis').attr('transform','translate(0,300)')
+    .call(d3.axisBottom(x).ticks(10));
+  p4svg.append('g').attr('class','axis').attr('transform','translate(35,0)')
+    .call(d3.axisLeft(yEv).ticks(5));
+
+  p4svg.append('text').attr('x',560).attr('y',330).attr('font-size',11).attr('fill','var(--navy)').text('— EV(t)');
+  p4svg.append('text').attr('x',650).attr('y',330).attr('font-size',11).attr('fill','var(--red)').text('- - marginal rate');
+}
+[p4p0,p4pmax,p4tau,p4rstar].forEach(el=>el.addEventListener('input', renderP4));
+
+// ============================================================
+// FINALE
+// ============================================================
+const fn = document.getElementById('f-n');
+const fconf = document.getElementById('f-conf');
+const ft = document.getElementById('f-t');
+const frstar = document.getElementById('f-rstar');
+const fbanner = document.getElementById('f-banner');
+
+function renderFinale(){
+  const r = state.r, p_abs = state.p_abs;
+  const n = +fn.value, conf = +fconf.value, t = +ft.value, rstar = +frstar.value;
+  document.getElementById('f-n-val').textContent = n;
+  document.getElementById('f-conf-val').textContent = pct(conf);
+  document.getElementById('f-t-val').textContent = t.toFixed(1);
+  document.getElementById('f-rstar-val').textContent = rstar.toFixed(3);
+
+  const ev = evConf(conf, r, p_abs);
+  document.getElementById('f-ev').textContent = fmt(ev);
+  document.getElementById('f-ev').parentElement.classList.toggle('good', ev>0);
+  document.getElementById('f-ev').parentElement.classList.toggle('bad', ev<=0);
+
+  // approximate marginal rate using a generic p0=conf, pmax=0.9, tau=3 shape for illustration
+  const p0 = Math.min(conf, 0.85), pmax = 0.9, tau = 3;
+  const marg = marginalRate(t, p0, pmax, tau) * 1; // probability-rate units, compared directly to R* as in the paper
+  document.getElementById('f-marginal').textContent = marg.toFixed(3);
+
+  let decision, reason, color;
+  const pTh = pStar(r,p_abs);
+  if (ev <= 0){
+    decision = 'Skip'; color='var(--red)';
+    reason = `Your confidence (${pct(conf)}) is below the ${pct(pTh)} threshold for this reward/penalty ratio, so answering now has negative expected value. Eliminate more options or build more confidence first.`;
+  } else if (marg > rstar) {
+    decision = 'Keep working'; color='var(--gold)';
+    reason = `Your confidence (${pct(conf)}) already clears the ${pct(pTh)} threshold, and the marginal value of one more minute here (${marg.toFixed(3)}) still beats the outside rate R*=${rstar.toFixed(3)} — squeeze out more confidence before locking in.`;
+  } else {
+    decision = 'Guess now'; color='var(--green)';
+    reason = `Your confidence (${pct(conf)}) clears the ${pct(pTh)} threshold, and the marginal value of more time here (${marg.toFixed(3)}) no longer beats the outside rate R*=${rstar.toFixed(3)} — lock in your answer and move to the next question.`;
+  }
+  fbanner.textContent = `${decision} — EV = ${fmt(ev)}`;
+  fbanner.style.background = color;
+  fbanner.style.color = '#fff';
+  document.getElementById('f-explain').textContent = reason;
+}
+[fn,fconf,ft,frstar].forEach(el=>el.addEventListener('input', renderFinale));
+
+// initial render
+renderP1();
+</script>
+</body>
+</html>
