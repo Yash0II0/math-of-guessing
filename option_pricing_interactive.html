@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Option Pricing: From the Binomial Model to Black-Scholes, an interactive essay</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+  :root{
+    --bg:#0a0e13;
+    --panel:#10161d;
+    --paper-dim:#1a2530;
+    --navy:#8ab4d8;
+    --navy-deep:#1f3a52;
+    --accent:#5eead4;
+    --green:#34e88a;
+    --red:#ff5f56;
+    --gold:#ffb454;
+    --ink:#dbe4ea;
+    --ink-soft:#8a97a3;
+    --line:rgba(94,234,212,.16);
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    counter-reset:eqn;
+    background-color:var(--bg);
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size:42px 42px;
+    background-position:-1px -1px;
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    line-height:1.6;
+  }
+  h1,h2,h3{
+    font-family:Georgia,"Times New Roman",serif;
+    font-weight:700;
+    color:var(--ink);
+    margin:0 0 .3em 0;
+  }
+  .mono{font-family:"SFMono-Regular",Consolas,Menlo,monospace;}
+  section{
+    max-width:960px;
+    margin:0 auto;
+    padding:90px 28px;
+    border-bottom:1px solid var(--line);
+  }
+  section.hero{
+    max-width:100%;
+    min-height:92vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    background:radial-gradient(ellipse at 50% 30%, #143349 0%, var(--navy-deep) 65%, #060c11 100%);
+    color:#fff;
+    border-bottom:none;
+    padding:40px 24px;
+    position:relative;
+  }
+  .hero h1{
+    color:#fff;
+    font-size:clamp(2rem,4.6vw,3.4rem);
+    max-width:920px;
+    line-height:1.15;
+  }
+  .hero p.kicker{
+    text-transform:uppercase;
+    letter-spacing:.14em;
+    font-size:.78rem;
+    color:#7fd4c5;
+    margin-bottom:18px;
+    font-weight:600;
+    font-family:"SFMono-Regular",Consolas,Menlo,monospace;
+  }
+  .hero p.byline{
+    color:var(--gold);
+    font-weight:700;
+    letter-spacing:.04em;
+    margin-top:10px;
+  }
+  .hero p.sub{
+    max-width:640px;
+    color:#b9c9d1;
+    font-size:1.15rem;
+    margin-top:18px;
+  }
+  .hero-number{
+    margin-top:40px;
+    font-family:"SFMono-Regular",Consolas,Menlo,monospace;
+    font-size:clamp(2.8rem,9vw,5rem);
+    font-weight:700;
+    color:var(--green);
+    text-shadow:0 0 40px rgba(52,232,138,.35);
+  }
+  .hero-number-label{
+    font-size:.85rem;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:#7fd4c5;
+    margin-top:-8px;
+  }
+  .scrolldown{
+    margin-top:50px;
+    font-size:.8rem;
+    color:#7fd4c5;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    animation:bob 1.8s ease-in-out infinite;
+  }
+  @keyframes bob{0%,100%{transform:translateY(0);}50%{transform:translateY(8px);}}
+
+  .eyebrow{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    font-family:"SFMono-Regular",Consolas,Menlo,monospace;
+    font-size:.75rem;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:var(--accent);
+    font-weight:700;
+    margin-bottom:10px;
+  }
+  .eyebrow::before{
+    content:"▲";
+    display:inline-block;
+    color:var(--green);
+    font-size:.65rem;
+  }
+  .scene{
+    opacity:0;
+    transform:translateY(22px);
+    transition:opacity .7s ease, transform .7s ease;
+  }
+  .scene.visible{opacity:1; transform:translateY(0);}
+
+  p{color:var(--ink); font-size:1.06rem;}
+  p.lede{font-size:1.2rem; color:#c3ccd6;}
+
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:28px 30px;
+    margin:30px 0;
+    box-shadow:0 0 26px rgba(94,234,212,.05), 0 8px 24px rgba(0,0,0,.4);
+  }
+  .controls{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(210px,1fr));
+    gap:22px 30px;
+    margin:18px 0 6px 0;
+  }
+  .control label{
+    display:flex;
+    justify-content:space-between;
+    font-size:.83rem;
+    font-weight:600;
+    color:var(--navy);
+    margin-bottom:6px;
+  }
+  .control label .val{
+    font-family:"SFMono-Regular",Consolas,Menlo,monospace;
+    color:var(--accent);
+    font-weight:700;
+  }
+  input[type=range]{
+    width:100%;
+    accent-color:var(--accent);
+    height:6px;
+  }
+  .readout-row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:14px;
+    margin-top:22px;
+  }
+  .readout{
+    flex:1 1 150px;
+    background:var(--paper-dim);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:14px 16px;
+    text-align:center;
+  }
+  .readout .num{
+    font-family:"SFMono-Regular",Consolas,Menlo,monospace;
+    font-weight:700;
+    font-size:1.6rem;
+    color:var(--accent);
+  }
+  .readout .lbl{
+    font-size:.7rem;
+    letter-spacing:.05em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-top:2px;
+  }
+  .readout.good .num{color:var(--green);}
+  .readout.bad .num{color:var(--red);}
+
+  .formula{
+    position:relative;
+    text-align:center;
+    font-family:"Cambria Math","STIX Two Math",Georgia,serif;
+    font-style:italic;
+    font-size:1.15rem;
+    color:var(--ink);
+    background:var(--paper-dim);
+    border-top:1px solid var(--line);
+    border-bottom:1px solid var(--line);
+    padding:18px 60px;
+    margin:22px 0;
+    counter-increment:eqn;
+  }
+  .formula::after{
+    content:"(" counter(eqn) ")";
+    position:absolute;
+    right:18px;
+    top:50%;
+    transform:translateY(-50%);
+    font-style:normal;
+    font-family:"SFMono-Regular",Consolas,Menlo,monospace;
+    font-size:.85rem;
+    color:var(--ink-soft);
+  }
+  svg{width:100%; height:auto; display:block; overflow:visible;}
+  .axis text{fill:var(--ink-soft); font-size:.72rem;}
+  .axis path, .axis line{stroke:var(--line);}
+  .gridline{stroke:var(--line); stroke-dasharray:2,3;}
+
+  .callout{
+    border-left:4px solid var(--gold);
+    background:rgba(255,180,84,.07);
+    padding:14px 18px;
+    border-radius:0 8px 8px 0;
+    font-size:.97rem;
+    margin:20px 0;
+  }
+  .btnrow{display:flex; gap:8px; flex-wrap:wrap; margin:14px 0;}
+  .btnrow button{
+    border:1.5px solid var(--accent);
+    background:transparent;
+    color:var(--accent);
+    padding:8px 16px;
+    border-radius:999px;
+    font-weight:700;
+    cursor:pointer;
+    font-size:.86rem;
+    font-family:"SFMono-Regular",Consolas,Menlo,monospace;
+    transition:.15s;
+  }
+  .btnrow button.active, .btnrow button:hover{
+    background:var(--accent);
+    color:#06110f;
+  }
+  .final-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:30px;
+  }
+  @media(max-width:720px){.final-grid{grid-template-columns:1fr;}}
+  footer{
+    text-align:center;
+    padding:60px 24px 90px;
+    color:var(--ink-soft);
+    font-size:.9rem;
+  }
+  footer a{color:var(--accent);}
+  .stickybar{
+    position:sticky;
+    top:0;
+    z-index:50;
+    background:rgba(8,12,16,.88);
+    backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--line);
+    padding:10px 24px;
+    display:flex;
+    justify-content:center;
+    gap:26px;
+    font-size:.78rem;
+    font-weight:700;
+    color:var(--navy);
+    flex-wrap:wrap;
+  }
+  .stickybar span{color:var(--accent); font-family:"SFMono-Regular",Consolas,Menlo,monospace;}
+  .tree-node text{font-family:"SFMono-Regular",Consolas,Menlo,monospace; font-weight:700;}
+  .tree-node circle{stroke:rgba(255,255,255,.18); stroke-width:1;}
+
+  .ticker-tape{
+    overflow:hidden;
+    background:var(--navy-deep);
+    border-bottom:1px solid var(--line);
+    padding:7px 0;
+  }
+  .ticker-track{
+    display:flex;
+    width:max-content;
+    gap:44px;
+    white-space:nowrap;
+    animation:ticker-scroll 34s linear infinite;
+    font-family:"SFMono-Regular",Consolas,Menlo,monospace;
+    font-size:.7rem;
+    letter-spacing:.06em;
+    color:#8fe0b8;
+    text-transform:uppercase;
+    font-weight:700;
+    padding-left:44px;
+  }
+  .ticker-track span::after{
+    content:"◆";
+    margin-left:44px;
+    color:var(--gold);
+  }
+  @keyframes ticker-scroll{
+    from{transform:translateX(0);}
+    to{transform:translateX(-50%);}
+  }
+
+  .hero-candles{
+    position:absolute;
+    bottom:0;
+    left:0;
+    width:100%;
+    height:140px;
+    opacity:.28;
+    pointer-events:none;
+  }
+
+  .methodology h3{
+    font-family:"SFMono-Regular",Consolas,Menlo,monospace;
+    font-size:.95rem;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:var(--accent);
+    border-bottom:1px solid var(--line);
+    padding-bottom:8px;
+    margin:34px 0 14px 0;
+  }
+  .methodology h3:first-child{margin-top:0;}
+</style>
+</head>
+<body>
+
+<div class="stickybar">
+  <div>S0 = <span id="bar-s0">100</span></div>
+  <div>u = <span id="bar-u">1.20</span></div>
+  <div>d = <span id="bar-d">0.90</span></div>
+  <div>R = <span id="bar-R">1.05</span></div>
+  <div>K = <span id="bar-K">100</span></div>
+</div>
+
+<div class="ticker-tape">
+  <div class="ticker-track">
+    <span>NO-ARBITRAGE PRICING</span><span>REPLICATING PORTFOLIOS</span><span>RISK-NEUTRAL VALUATION</span><span>Q = (R − D) / (U − D)</span><span>Δ-HEDGING</span><span>COX-ROSS-RUBINSTEIN DISCRETIZATION</span><span>BLACK-SCHOLES-MERTON</span><span>BACKWARD INDUCTION</span>
+    <span>NO-ARBITRAGE PRICING</span><span>REPLICATING PORTFOLIOS</span><span>RISK-NEUTRAL VALUATION</span><span>Q = (R − D) / (U − D)</span><span>Δ-HEDGING</span><span>COX-ROSS-RUBINSTEIN DISCRETIZATION</span><span>BLACK-SCHOLES-MERTON</span><span>BACKWARD INDUCTION</span>
+  </div>
+</div>
+
+<section class="hero">
+  <p class="kicker">An interactive companion to the paper</p>
+  <h1>Option Pricing: From the Binomial Model to Black-Scholes</h1>
+  <p class="byline">By Yashveer Singh</p>
+  <p class="sub">Pricing an option looks like it should require guessing where a stock is headed.
+    It doesn't. Drag the sliders below and watch the price fall out of pure no-arbitrage logic.
+    No forecast is required, at any step.</p>
+  <div class="hero-number" id="hero-price">$9.52</div>
+  <div class="hero-number-label">no-arbitrage price of a single-period call option</div>
+  <div class="scrolldown">scroll to play with it ↓</div>
+
+  <svg class="hero-candles" viewBox="0 0 900 140" preserveAspectRatio="none">
+    <line x1="60" y1="20" x2="60" y2="120" stroke="var(--green)" stroke-width="2"/>
+    <rect x="48" y="55" width="24" height="45" fill="var(--green)"/>
+    <line x1="130" y1="35" x2="130" y2="110" stroke="var(--red)" stroke-width="2"/>
+    <rect x="118" y="45" width="24" height="35" fill="var(--red)"/>
+    <line x1="200" y1="15" x2="200" y2="100" stroke="var(--green)" stroke-width="2"/>
+    <rect x="188" y="30" width="24" height="50" fill="var(--green)"/>
+    <line x1="270" y1="40" x2="270" y2="125" stroke="var(--green)" stroke-width="2"/>
+    <rect x="258" y="70" width="24" height="40" fill="var(--green)"/>
+    <line x1="340" y1="25" x2="340" y2="95" stroke="var(--red)" stroke-width="2"/>
+    <rect x="328" y="40" width="24" height="30" fill="var(--red)"/>
+    <line x1="410" y1="10" x2="410" y2="90" stroke="var(--green)" stroke-width="2"/>
+    <rect x="398" y="20" width="24" height="45" fill="var(--green)"/>
+    <line x1="480" y1="45" x2="480" y2="130" stroke="var(--red)" stroke-width="2"/>
+    <rect x="468" y="65" width="24" height="50" fill="var(--red)"/>
+    <line x1="550" y1="20" x2="550" y2="105" stroke="var(--green)" stroke-width="2"/>
+    <rect x="538" y="35" width="24" height="48" fill="var(--green)"/>
+    <line x1="620" y1="30" x2="620" y2="115" stroke="var(--green)" stroke-width="2"/>
+    <rect x="608" y="55" width="24" height="42" fill="var(--green)"/>
+    <line x1="690" y1="15" x2="690" y2="95" stroke="var(--red)" stroke-width="2"/>
+    <rect x="678" y="30" width="24" height="38" fill="var(--red)"/>
+    <line x1="760" y1="35" x2="760" y2="120" stroke="var(--green)" stroke-width="2"/>
+    <rect x="748" y="60" width="24" height="44" fill="var(--green)"/>
+    <line x1="830" y1="10" x2="830" y2="85" stroke="var(--green)" stroke-width="2"/>
+    <rect x="818" y="20" width="24" height="40" fill="var(--green)"/>
+  </svg>
+</section>
+
+<!-- METHODOLOGY -->
+<section id="methodology" class="methodology">
+  <div class="scene">
+    <span class="eyebrow">Before the sliders, methodology</span>
+    <h2>What this model assumes, where the numbers come from, and where it breaks</h2>
+    <p class="lede">Every model rests on assumptions, pulls its numbers from somewhere, and eventually
+      meets a case it doesn't handle cleanly. Read this once before touching a slider below, or
+      skip ahead to Phase 1 and circle back here when Phase 4's real-market numbers start looking
+      strange.</p>
+
+    <div class="panel">
+      <h3>Assumptions</h3>
+      <p>The whole argument depends on one idea: if two portfolios pay off identically in every
+        future state, they must cost the same today, or a trader could sell the expensive one, buy
+        the cheap one, and pocket the difference for free. That no-arbitrage principle only holds
+        cleanly under a few conditions. Borrowing and lending happen at the same risk-free rate R.
+        There are no transaction costs, no bid-ask spreads, and no limit on how much stock can be
+        bought or sold short. The underlying pays no dividends during the option's life. Each period
+        has exactly two possible outcomes, an up move to Su or a down move to Sd, with nothing in
+        between. In the continuous-time limit built in Phase 3, stock returns are assumed lognormal
+        with a constant volatility σ, the same assumption behind both the Cox-Ross-Rubinstein tree
+        and Black-Scholes itself. And every option priced here is European: exercisable only at
+        expiry, never early.</p>
+
+      <h3>Data sources</h3>
+      <p>The AAPL numbers used in Phase 4 came from a live search rather than a textbook table. The
+        spot price, S0 = $308.45, and the volatility figures (18.39% historical, 27.11% implied,
+        both trailing 30 days) were pulled on July 4, 2026. The risk-free rate, r = 3.71%, is the
+        13-week Treasury yield from that same date. The market option quote itself (last $38.90,
+        bid $35.70, ask $38.55) carries a separate date, April 22, 2026, since that was the freshest
+        quote available at the time for an option matching this contract's terms. That date gap
+        turns out to matter a great deal, and it's the subject of the callout at the end of Phase 4.</p>
+
+      <h3>From replication to Black-Scholes, in four steps</h3>
+      <p>Step 1 solves two equations for two unknowns. A portfolio of Δ shares and $B in bonds has
+        to match the option's payoff whether the stock rises to Su or falls to Sd:</p>
+      <div class="formula">Δ·Su + B·R = Cu &nbsp;&nbsp;&nbsp; Δ·Sd + B·R = Cd</div>
+      <p>Solving that system gives Δ = (Cu − Cd)/(Su − Sd) and B = (Cd − Δ·Sd)/R, exactly the
+        numbers Phase 1's readouts show as S0, u, d, R, and K move.</p>
+      <p>Step 2 is where no-arbitrage does its work. Because the portfolio replicates the option in
+        both states, its cost has to equal the option's price today, or one side of that equation
+        could be sold and the other bought for a riskless profit. Rearranging that cost in terms of
+        a quantity q = (R − d)/(u − d) turns it into a discounted expectation:</p>
+      <div class="formula">C0 = [q·Cu + (1 − q)·Cd] / R</div>
+      <p>q behaves like a probability, it sits between 0 and 1 whenever d &lt; R &lt; u, but it
+        isn't the real chance of the stock rising. It's a bookkeeping device that makes the
+        no-arbitrage price look like a simple weighted average.</p>
+      <p>Step 3 chains that same q through every node of a longer tree. Phase 2's two-period price
+        comes from applying the one-period formula twice: first to get the payoffs at each middle
+        node from the final-period payoffs, then again to get C0 from those middle nodes. Nothing
+        new gets invented; the same equation just runs backward through more layers.</p>
+      <p>Step 4 shrinks each period until there are effectively infinitely many of them. Phase 3
+        ties u, d, and R to a real volatility σ and a time step Δt = T/n using the
+        Cox-Ross-Rubinstein choice:</p>
+      <div class="formula">u = e^(σ√Δt) &nbsp;&nbsp;&nbsp; d = 1/u &nbsp;&nbsp;&nbsp; R = e^(rΔt)</div>
+      <p>As n grows, the binomial tree's distribution of possible stock prices converges to the
+        lognormal distribution Black-Scholes assumes directly, and the discrete sum over tree paths
+        converges to the closed-form integral:</p>
+      <div class="formula">C = S0·N(d1) − K·e^(−rT)·N(d2)</div>
+      <p>That's the number Phase 3's chart is racing toward as the steps slider climbs.</p>
+
+      <h3>Limitations</h3>
+      <p>None of this describes real markets exactly, and Phase 4 is where the gap shows up most
+        plainly. A single constant volatility can't capture what real options markets show: implied
+        volatility that varies with strike and expiry, and drifts over time. The model also assumes
+        no dividends, while AAPL pays one, which would lower a real call's price slightly relative
+        to this one. It prices European exercise only, not the early-exercise right that real
+        American-style equity options carry. And it assumes frictionless borrowing, lending, and
+        trading, none of which exist exactly as modeled. The 90%-plus implied volatility Phase 4
+        backs out of the real market quote is too far from AAPL's recent realized behavior to be
+        explained by any of these simplifications on their own, which is why a mismatched contract
+        or a stale quote is the more likely explanation, not a failure of the pricing logic.</p>
+    </div>
+  </div>
+</section>
+
+<!-- PHASE 1 -->
+<section id="phase1">
+  <div class="scene">
+    <span class="eyebrow">Phase 1 — The single-period model</span>
+    <h2>Replicate the option, and the price falls out</h2>
+    <p class="lede">A stock at S0 can go up to Su or down to Sd after one period. Build a portfolio
+      of Δ shares plus $B in cash that matches the option's payoff in both cases, and that portfolio's
+      cost <em>is</em> the option price, no forecasting involved.</p>
+
+    <div class="panel">
+      <div class="controls">
+        <div class="control">
+          <label>Stock price S0 <span class="val" id="p1-s0-val">$100</span></label>
+          <input type="range" id="p1-s0" min="50" max="200" step="1" value="100">
+        </div>
+        <div class="control">
+          <label>Up factor u <span class="val" id="p1-u-val">1.20</span></label>
+          <input type="range" id="p1-u" min="1.01" max="1.6" step="0.01" value="1.20">
+        </div>
+        <div class="control">
+          <label>Down factor d <span class="val" id="p1-d-val">0.90</span></label>
+          <input type="range" id="p1-d" min="0.4" max="0.99" step="0.01" value="0.90">
+        </div>
+        <div class="control">
+          <label>Gross risk-free return R <span class="val" id="p1-R-val">1.05</span></label>
+          <input type="range" id="p1-R" min="1.00" max="1.20" step="0.005" value="1.05">
+        </div>
+        <div class="control">
+          <label>Strike K <span class="val" id="p1-K-val">$100</span></label>
+          <input type="range" id="p1-K" min="50" max="200" step="1" value="100">
+        </div>
+      </div>
+
+      <svg id="p1-svg" viewBox="0 0 780 220"></svg>
+
+      <div class="readout-row">
+        <div class="readout"><div class="num" id="p1-delta">0.667</div><div class="lbl">Δ shares to hold</div></div>
+        <div class="readout"><div class="num" id="p1-B">−57.14</div><div class="lbl">$B in bonds (borrow if negative)</div></div>
+        <div class="readout good"><div class="num" id="p1-price">$9.52</div><div class="lbl">Replicating-portfolio cost = option price</div></div>
+        <div class="readout"><div class="num" id="p1-q">0.500</div><div class="lbl">Risk-neutral probability q</div></div>
+      </div>
+      <p class="callout">The risk-neutral price, discounting the payoff by <span class="mono">q</span>
+        instead of a real probability, always matches the replicating-portfolio cost exactly, shown
+        live as <span class="mono" id="p1-crosscheck">9.52 = 9.52</span>. Nowhere in either
+        calculation does a forecast of the stock's real odds of rising ever appear.</p>
+    </div>
+  </div>
+</section>
+
+<!-- PHASE 2 -->
+<section id="phase2">
+  <div class="scene">
+    <span class="eyebrow">Phase 2 — The multi-period tree</span>
+    <h2>The same trick, applied node by node</h2>
+    <p class="lede">Add a second period and the same u, d, R apply again at every branch. The price
+      still comes from backward induction, one no-arbitrage step at a time, using whichever
+      S0/u/d/R/K you left set above.</p>
+
+    <div class="panel">
+      <svg id="p2-svg" viewBox="0 0 780 300"></svg>
+      <div class="readout-row">
+        <div class="readout"><div class="num" id="p2-c0">$13.61</div><div class="lbl">2-period option price (backward induction)</div></div>
+        <div class="readout"><div class="num" id="p2-q">0.500</div><div class="lbl">Risk-neutral q, same at every node</div></div>
+      </div>
+      <p class="callout">The same q is reused at every node in the tree. That consistency is what
+        turns Phase 1's single calculation into a scalable pricing rule for any number of periods.</p>
+    </div>
+  </div>
+</section>
+
+<!-- PHASE 3 -->
+<section id="phase3">
+  <div class="scene">
+    <span class="eyebrow">Phase 3 — The continuous-time limit</span>
+    <h2>Slice time into enough steps and you get Black-Scholes</h2>
+    <p class="lede">Tie u and d to a real volatility σ (the Cox-Ross-Rubinstein discretization), then
+      let the number of steps n grow. Drag n and watch the binomial price converge onto the
+      closed-form Black-Scholes price.</p>
+
+    <div class="panel">
+      <div class="controls">
+        <div class="control">
+          <label>Volatility σ <span class="val" id="p3-sigma-val">20%</span></label>
+          <input type="range" id="p3-sigma" min="0.05" max="0.6" step="0.01" value="0.20">
+        </div>
+        <div class="control">
+          <label>Time to expiry T (years) <span class="val" id="p3-T-val">1.00</span></label>
+          <input type="range" id="p3-T" min="0.1" max="2" step="0.05" value="1">
+        </div>
+        <div class="control">
+          <label>Risk-free rate r <span class="val" id="p3-r-val">5%</span></label>
+          <input type="range" id="p3-r" min="0" max="0.15" step="0.005" value="0.05">
+        </div>
+        <div class="control">
+          <label>Binomial steps n (log scale) <span class="val" id="p3-n-val">50</span></label>
+          <input type="range" id="p3-n" min="0" max="3.301" step="0.01" value="1.699">
+        </div>
+      </div>
+      <svg id="p3-svg" viewBox="0 0 780 320"></svg>
+      <div class="readout-row">
+        <div class="readout"><div class="num" id="p3-bs">$10.45</div><div class="lbl">Black-Scholes closed form</div></div>
+        <div class="readout"><div class="num" id="p3-crr">$10.41</div><div class="lbl">CRR binomial at n steps</div></div>
+        <div class="readout"><div class="num" id="p3-err">0.040</div><div class="lbl">Absolute error</div></div>
+      </div>
+      <p class="callout">By a few hundred steps the two prices agree to the cent. The tree from
+        Phases 1 and 2, extended far enough, <em>is</em> Black-Scholes. Drag n down to single
+        digits to see just how rough a coarse tree really is.</p>
+    </div>
+  </div>
+</section>
+
+<!-- PHASE 4 -->
+<section id="phase4">
+  <div class="scene">
+    <span class="eyebrow">Phase 4 — Checking it against a real option</span>
+    <h2>Real numbers are messier than textbook ones</h2>
+    <p class="lede">Apple (AAPL) closed at $308.45 on July 4, 2026. Its 30-day historical volatility
+      was 18.39%, its 30-day implied volatility 27.11%, and the 13-week Treasury yield was 3.71%.
+      Pick a volatility assumption and see what the model says a $310 call, 45 days out, should
+      cost.</p>
+
+    <div class="panel">
+      <div class="btnrow" id="p4-buttons">
+        <button data-sigma="0.1839" class="active">Historical vol (18.39%)</button>
+        <button data-sigma="0.2711">Implied vol (27.11%)</button>
+      </div>
+      <div class="controls" style="margin-top:6px;">
+        <div class="control">
+          <label>Or set your own volatility <span class="val" id="p4-sigma-val">18.39%</span></label>
+          <input type="range" id="p4-sigma" min="0.05" max="1.0" step="0.005" value="0.1839">
+        </div>
+      </div>
+      <svg id="p4-svg" viewBox="0 0 780 280"></svg>
+      <div class="readout-row">
+        <div class="readout" id="p4-model-readout"><div class="num" id="p4-model">$7.88</div><div class="lbl">Model price at this volatility</div></div>
+        <div class="readout"><div class="num" id="p4-market">$38.90</div><div class="lbl">Real market last-traded price (Apr 22, 2026)</div></div>
+        <div class="readout"><div class="num" id="p4-impliedneeded">90.6%</div><div class="lbl">Volatility that would justify the market price</div></div>
+      </div>
+      <p class="callout">That last number is the honest finding here: no volatility AAPL has
+        actually shown recently gets the model anywhere near that market quote. That almost
+        certainly means the quoted contract isn't the same 45-day, $310-strike option this model
+        is pricing. It's a reminder that matching contract terms exactly is as important as the model
+        itself, and that quote is a stale, mismatched data point rather than a model failure.</p>
+    </div>
+  </div>
+</section>
+
+<!-- FINALE -->
+<section id="finale">
+  <div class="scene">
+    <span class="eyebrow">Try it yourself</span>
+    <h2>Price any option, right now</h2>
+    <p class="lede">Every lever at once: set the stock, strike, rate, volatility, time to expiry,
+      and step count, and get both the exact binomial price and the Black-Scholes price side by
+      side.</p>
+
+    <div class="panel final-grid">
+      <div>
+        <div class="controls" style="grid-template-columns:1fr;">
+          <div class="control">
+            <label>Spot S0 <span class="val" id="f-s0-val">$100</span></label>
+            <input type="range" id="f-s0" min="20" max="500" step="1" value="100">
+          </div>
+          <div class="control">
+            <label>Strike K <span class="val" id="f-K-val">$100</span></label>
+            <input type="range" id="f-K" min="20" max="500" step="1" value="100">
+          </div>
+          <div class="control">
+            <label>Volatility σ <span class="val" id="f-sigma-val">20%</span></label>
+            <input type="range" id="f-sigma" min="0.05" max="1.0" step="0.005" value="0.20">
+          </div>
+          <div class="control">
+            <label>Time to expiry T (yrs) <span class="val" id="f-T-val">1.00</span></label>
+            <input type="range" id="f-T" min="0.02" max="3" step="0.01" value="1">
+          </div>
+          <div class="control">
+            <label>Risk-free rate r <span class="val" id="f-r-val">5%</span></label>
+            <input type="range" id="f-r" min="0" max="0.15" step="0.005" value="0.05">
+          </div>
+          <div class="control">
+            <label>Binomial steps n <span class="val" id="f-n-val">200</span></label>
+            <input type="range" id="f-n" min="1" max="500" step="1" value="200">
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="readout-row" style="margin-top:0;">
+          <div class="readout good"><div class="num" id="f-bs">$10.45</div><div class="lbl">Black-Scholes price</div></div>
+          <div class="readout good"><div class="num" id="f-crr">$10.45</div><div class="lbl">Binomial price (n steps)</div></div>
+        </div>
+        <div class="formula" id="f-d1d2">d1 = 0.350, d2 = 0.150</div>
+        <p class="callout" id="f-explain">At 200 steps the binomial tree already agrees with
+          Black-Scholes to within a cent or two, the same no-arbitrage logic from Phase 1, just
+          run enough times.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  Built as an interactive companion to <em>Option Pricing: From the Binomial Model to
+  Black-Scholes</em> by Yashveer Singh. Every price here is computed live from the same
+  closed-form formulas in the paper. Nothing is pre-baked or looked up from a table.
+</footer>
+
+<script>
+// ============================================================
+// Math core — mirrors the verified Python in the paper exactly
+// ============================================================
+function stdNormCdf(x){
+  // erf-based normal CDF (Abramowitz-Stegun 7.1.26 approximation of erf)
+  const sign = x < 0 ? -1 : 1;
+  x = Math.abs(x)/Math.sqrt(2);
+  const a1=0.254829592, a2=-0.284496736, a3=1.421413741, a4=-1.453152027, a5=1.061405429, p=0.3275911;
+  const t = 1/(1+p*x);
+  const y = 1-(((((a5*t+a4)*t)+a3)*t+a2)*t+a1)*t*Math.exp(-x*x);
+  return 0.5*(1+sign*y);
+}
+function bsCall(S0,K,r,sigma,T){
+  const d1 = (Math.log(S0/K) + (r+0.5*sigma*sigma)*T) / (sigma*Math.sqrt(T));
+  const d2 = d1 - sigma*Math.sqrt(T);
+  return {price: S0*stdNormCdf(d1) - K*Math.exp(-r*T)*stdNormCdf(d2), d1, d2};
+}
+function lgamma(n){
+  // Lanczos approximation
+  const g = 7;
+  const c = [0.99999999999980993,676.5203681218851,-1259.1392167224028,
+    771.32342877765313,-176.61502916214059,12.507343278686905,
+    -0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  if(n<0.5){
+    return Math.log(Math.PI/Math.sin(Math.PI*n)) - lgamma(1-n);
+  }
+  n -= 1;
+  let a = c[0];
+  const t = n+g+0.5;
+  for(let i=1;i<g+2;i++) a += c[i]/(n+i);
+  return 0.5*Math.log(2*Math.PI) + (n+0.5)*Math.log(t) - t + Math.log(a);
+}
+function logComb(n,k){ return lgamma(n+1) - lgamma(k+1) - lgamma(n-k+1); }
+function crrBinomialCall(S0,K,r,sigma,T,n){
+  n = Math.max(1, Math.round(n));
+  const dt = T/n;
+  const u = Math.exp(sigma*Math.sqrt(dt));
+  const d = 1/u;
+  const R = Math.exp(r*dt);
+  const q = (R-d)/(u-d);
+  let total = 0;
+  for(let k=0;k<=n;k++){
+    const price = S0*Math.pow(u,k)*Math.pow(d,n-k);
+    const payoff = Math.max(price-K,0);
+    if(payoff<=0) continue;
+    const logp = logComb(n,k) + k*Math.log(Math.max(q,1e-300)) + (n-k)*Math.log(Math.max(1-q,1e-300));
+    total += Math.exp(logp)*payoff;
+  }
+  return total/Math.pow(R,n);
+}
+function impliedVolBisect(target,S0,K,r,T){
+  let lo=0.001, hi=3.0;
+  for(let i=0;i<100;i++){
+    const mid=(lo+hi)/2;
+    const p=bsCall(S0,K,r,mid,T).price;
+    if(p>target) hi=mid; else lo=mid;
+    if(hi-lo<1e-5) break;
+  }
+  return (lo+hi)/2;
+}
+const money = d3.format("$,.2f");
+
+// ============================================================
+// Scroll reveal
+// ============================================================
+const io = new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{ if(e.isIntersecting) e.target.classList.add('visible'); });
+}, {threshold:0.15});
+document.querySelectorAll('.scene').forEach(s=>io.observe(s));
+
+// ============================================================
+// Shared state (Phase 1 & 2 tree parameters)
+// ============================================================
+const state = { S0:100, u:1.20, d:0.90, R:1.05, K:100 };
+
+function drawTreeNode(svg, x, y, label, color){
+  const g = svg.append('g').attr('class','tree-node');
+  g.append('circle').attr('cx',x).attr('cy',y).attr('r',26).attr('fill',color).attr('opacity',0.92);
+  const lines = label.split('\n');
+  lines.forEach((line,i)=>{
+    g.append('text').attr('x',x).attr('y', y-4+i*13).attr('text-anchor','middle')
+      .attr('font-size',10.5).attr('fill','#fff').text(line);
+  });
+}
+
+// ============================================================
+// PHASE 1
+// ============================================================
+const p1s0=document.getElementById('p1-s0'), p1u=document.getElementById('p1-u'),
+      p1d=document.getElementById('p1-d'), p1R=document.getElementById('p1-R'),
+      p1K=document.getElementById('p1-K');
+const p1svg = d3.select('#p1-svg');
+
+function renderP1(){
+  const S0=+p1s0.value, u=+p1u.value, d=+p1d.value, R=+p1R.value, K=+p1K.value;
+  state.S0=S0; state.u=u; state.d=d; state.R=R; state.K=K;
+  document.getElementById('p1-s0-val').textContent='$'+S0;
+  document.getElementById('p1-u-val').textContent=u.toFixed(2);
+  document.getElementById('p1-d-val').textContent=d.toFixed(2);
+  document.getElementById('p1-R-val').textContent=R.toFixed(3);
+  document.getElementById('p1-K-val').textContent='$'+K;
+  document.getElementById('bar-s0').textContent=S0;
+  document.getElementById('bar-u').textContent=u.toFixed(2);
+  document.getElementById('bar-d').textContent=d.toFixed(2);
+  document.getElementById('bar-R').textContent=R.toFixed(3);
+  document.getElementById('bar-K').textContent=K;
+
+  const Su=S0*u, Sd=S0*d;
+  const Cu=Math.max(Su-K,0), Cd=Math.max(Sd-K,0);
+  let delta, B, price, q;
+  if (Math.abs(Su-Sd) < 1e-9){
+    delta=0; B=Cu/R; price=B; q=0.5;
+  } else {
+    delta = (Cu-Cd)/(Su-Sd);
+    B = (Cd - delta*Sd)/R;
+    price = delta*S0 + B;
+    q = (R-d)/(u-d);
+  }
+  const riskNeutralPrice = (q*Cu + (1-q)*Cd)/R;
+
+  document.getElementById('p1-delta').textContent = delta.toFixed(3);
+  document.getElementById('p1-B').textContent = (B>=0?'+':'') + B.toFixed(2);
+  document.getElementById('p1-price').textContent = money(price);
+  document.getElementById('p1-q').textContent = q.toFixed(3);
+  document.getElementById('p1-crosscheck').textContent =
+    price.toFixed(2)+' = '+riskNeutralPrice.toFixed(2);
+  document.getElementById('hero-price').textContent = money(price);
+
+  p1svg.selectAll('*').remove();
+  const y0=110, yUp=40, yDown=180, x0=90, x1=680;
+  p1svg.append('line').attr('x1',x0).attr('y1',y0).attr('x2',x1).attr('y2',yUp).attr('stroke','var(--line)').attr('stroke-width',2);
+  p1svg.append('line').attr('x1',x0).attr('y1',y0).attr('x2',x1).attr('y2',yDown).attr('stroke','var(--line)').attr('stroke-width',2);
+  drawTreeNode(p1svg, x0, y0, `S0=${S0}`, 'var(--navy)');
+  drawTreeNode(p1svg, x1, yUp, `Su=${Su.toFixed(1)}\nCu=${Cu.toFixed(2)}`, 'var(--green)');
+  drawTreeNode(p1svg, x1, yDown, `Sd=${Sd.toFixed(1)}\nCd=${Cd.toFixed(2)}`, 'var(--red)');
+  p1svg.append('text').attr('x',x1+40).attr('y',yUp+4).attr('font-size',12).attr('fill','var(--ink)').attr('font-weight',700).text('payoff');
+  p1svg.append('text').attr('x',x1+40).attr('y',yDown+4).attr('font-size',12).attr('fill','var(--ink)').attr('font-weight',700).text('payoff');
+
+  renderP2(); renderP3(); renderP4();
+}
+[p1s0,p1u,p1d,p1R,p1K].forEach(el=>el.addEventListener('input', renderP1));
+
+// ============================================================
+// PHASE 2 — two-period tree, backward induction
+// ============================================================
+const p2svg = d3.select('#p2-svg');
+function renderP2(){
+  const {S0,u,d,R,K} = state;
+  const Su=S0*u, Sd=S0*d, Suu=S0*u*u, Sud=S0*u*d, Sdd=S0*d*d;
+  const Cuu=Math.max(Suu-K,0), Cud=Math.max(Sud-K,0), Cdd=Math.max(Sdd-K,0);
+  const q = Math.abs(u-d)<1e-9 ? 0.5 : (R-d)/(u-d);
+  const Cu2 = (q*Cuu + (1-q)*Cud)/R;
+  const Cd2 = (q*Cud + (1-q)*Cdd)/R;
+  const C0 = (q*Cu2 + (1-q)*Cd2)/R;
+
+  document.getElementById('p2-c0').textContent = money(C0);
+  document.getElementById('p2-q').textContent = q.toFixed(3);
+
+  p2svg.selectAll('*').remove();
+  const x0=90,x1=380,x2=680;
+  const yRoot=150, yUp=70, yDown=230, yUU=20, yUD=150, yDD=280;
+
+  const edges=[[x0,yRoot,x1,yUp],[x0,yRoot,x1,yDown],[x1,yUp,x2,yUU],[x1,yUp,x2,yUD],[x1,yDown,x2,yUD],[x1,yDown,x2,yDD]];
+  edges.forEach(([ax,ay,bx,by])=>{
+    p2svg.append('line').attr('x1',ax).attr('y1',ay).attr('x2',bx).attr('y2',by).attr('stroke','var(--line)').attr('stroke-width',2);
+  });
+  drawTreeNode(p2svg, x0, yRoot, `S0\n$${C0.toFixed(2)}`, 'var(--navy-deep)');
+  drawTreeNode(p2svg, x1, yUp, `Su\n$${Cu2.toFixed(2)}`, 'var(--navy)');
+  drawTreeNode(p2svg, x1, yDown, `Sd\n$${Cd2.toFixed(2)}`, 'var(--navy)');
+  drawTreeNode(p2svg, x2, yUU, `Suu\n$${Cuu.toFixed(2)}`, 'var(--green)');
+  drawTreeNode(p2svg, x2, yUD, `Sud\n$${Cud.toFixed(2)}`, 'var(--gold)');
+  drawTreeNode(p2svg, x2, yDD, `Sdd\n$${Cdd.toFixed(2)}`, 'var(--red)');
+}
+
+// ============================================================
+// PHASE 3 — CRR convergence to Black-Scholes
+// ============================================================
+const p3sigma=document.getElementById('p3-sigma'), p3T=document.getElementById('p3-T'),
+      p3r=document.getElementById('p3-r'), p3n=document.getElementById('p3-n');
+const p3svg = d3.select('#p3-svg');
+
+function renderP3(){
+  const sigma=+p3sigma.value, T=+p3T.value, r=+p3r.value;
+  const nExp = +p3n.value;
+  const n = Math.max(1, Math.round(Math.pow(10, nExp)));
+  document.getElementById('p3-sigma-val').textContent = (sigma*100).toFixed(0)+'%';
+  document.getElementById('p3-T-val').textContent = T.toFixed(2);
+  document.getElementById('p3-r-val').textContent = (r*100).toFixed(1)+'%';
+  document.getElementById('p3-n-val').textContent = n;
+
+  const S0=100, K=100; // fixed textbook example for clean convergence reading
+  const bs = bsCall(S0,K,r,sigma,T).price;
+  const crr = crrBinomialCall(S0,K,r,sigma,T,n);
+  document.getElementById('p3-bs').textContent = money(bs);
+  document.getElementById('p3-crr').textContent = money(crr);
+  document.getElementById('p3-err').textContent = Math.abs(bs-crr).toFixed(3);
+
+  // convergence curve across a fixed set of step counts, for the chart
+  const stepsList = [1,2,3,5,8,13,21,34,55,89,144,233,377,500];
+  const prices = stepsList.map(steps=>crrBinomialCall(S0,K,r,sigma,T,steps));
+
+  const x = d3.scaleLog().domain([1,500]).range([50,730]);
+  const yMin = Math.min(bs, d3.min(prices))*0.9;
+  const yMax = Math.max(bs, d3.max(prices))*1.1;
+  const y = d3.scaleLinear().domain([yMin,yMax]).range([280,30]);
+
+  p3svg.selectAll('*').remove();
+  p3svg.append('g').attr('class','gridline').selectAll('line')
+    .data(y.ticks(5)).enter().append('line')
+    .attr('x1',40).attr('x2',740).attr('y1',d=>y(d)).attr('y2',d=>y(d));
+
+  p3svg.append('line').attr('x1',40).attr('x2',740).attr('y1',y(bs)).attr('y2',y(bs))
+    .attr('stroke','var(--red)').attr('stroke-dasharray','5,3').attr('stroke-width',2);
+  p3svg.append('text').attr('x',600).attr('y',y(bs)-8).attr('fill','var(--red)').attr('font-size',12)
+    .attr('font-weight',700).text('Black-Scholes = '+bs.toFixed(4));
+
+  const line = d3.line().x((d,i)=>x(stepsList[i])).y(d=>y(d));
+  p3svg.append('path').datum(prices).attr('d',line).attr('fill','none')
+    .attr('stroke','var(--accent)').attr('stroke-width',2.5);
+  p3svg.selectAll('.pt').data(prices).enter().append('circle')
+    .attr('cx',(d,i)=>x(stepsList[i])).attr('cy',d=>y(d)).attr('r',3.5).attr('fill','var(--accent)');
+
+  // marker for current n
+  const curX = x(Math.min(500,Math.max(1,n)));
+  p3svg.append('line').attr('x1',curX).attr('x2',curX).attr('y1',30).attr('y2',280)
+    .attr('stroke','var(--gold)').attr('stroke-width',2);
+  p3svg.append('circle').attr('cx',curX).attr('cy',y(crr)).attr('r',6).attr('fill','var(--gold)').attr('stroke','#0a0e13').attr('stroke-width',2);
+
+  p3svg.append('g').attr('class','axis').attr('transform','translate(0,280)')
+    .call(d3.axisBottom(x).ticks(5, "~s"));
+  p3svg.append('g').attr('class','axis').attr('transform','translate(35,0)')
+    .call(d3.axisLeft(y).ticks(5));
+}
+[p3sigma,p3T,p3r,p3n].forEach(el=>el.addEventListener('input', renderP3));
+
+// ============================================================
+// PHASE 4 — real AAPL data check
+// ============================================================
+const p4sigma = document.getElementById('p4-sigma');
+const p4svg = d3.select('#p4-svg');
+document.querySelectorAll('#p4-buttons button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('#p4-buttons button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    p4sigma.value = btn.dataset.sigma;
+    renderP4();
+  });
+});
+
+function renderP4(){
+  const S0=308.45, K=310, r=0.0371, T=45/365;
+  const sigma = +p4sigma.value;
+  document.getElementById('p4-sigma-val').textContent = (sigma*100).toFixed(2)+'%';
+
+  const modelPrice = bsCall(S0,K,r,sigma,T).price;
+  document.getElementById('p4-model').textContent = money(modelPrice);
+
+  const marketLast=38.90, marketBid=35.70, marketAsk=38.55;
+  const ivNeeded = impliedVolBisect(marketLast, S0, K, r, T);
+  document.getElementById('p4-impliedneeded').textContent = (ivNeeded*100).toFixed(1)+'%';
+
+  const labels = ['Model @ this σ','Market bid','Market last','Market ask'];
+  const values = [modelPrice, marketBid, marketLast, marketAsk];
+  const colors = ['var(--green)','var(--navy)','var(--accent)','var(--navy)'];
+
+  const x = d3.scaleBand().domain(labels).range([50,730]).padding(0.3);
+  const y = d3.scaleLinear().domain([0, Math.max(45,d3.max(values)*1.15)]).range([250,30]);
+
+  p4svg.selectAll('*').remove();
+  p4svg.append('g').attr('class','gridline').selectAll('line')
+    .data(y.ticks(5)).enter().append('line')
+    .attr('x1',40).attr('x2',740).attr('y1',d=>y(d)).attr('y2',d=>y(d));
+
+  labels.forEach((lab,i)=>{
+    p4svg.append('rect').attr('x',x(lab)).attr('width',x.bandwidth())
+      .attr('y',y(values[i])).attr('height',250-y(values[i]))
+      .attr('fill',colors[i]).attr('rx',4);
+    p4svg.append('text').attr('x',x(lab)+x.bandwidth()/2).attr('y',y(values[i])-8)
+      .attr('text-anchor','middle').attr('font-size',12).attr('font-weight',700)
+      .attr('fill','var(--ink)').text('$'+values[i].toFixed(2));
+    p4svg.append('text').attr('x',x(lab)+x.bandwidth()/2).attr('y',270)
+      .attr('text-anchor','middle').attr('font-size',11).attr('fill','var(--ink-soft)').text(lab);
+  });
+  p4svg.append('g').attr('class','axis').attr('transform','translate(35,0)')
+    .call(d3.axisLeft(y).ticks(5));
+}
+p4sigma.addEventListener('input', renderP4);
+
+// ============================================================
+// FINALE — unified calculator
+// ============================================================
+const fS0=document.getElementById('f-s0'), fK=document.getElementById('f-K'),
+      fSigma=document.getElementById('f-sigma'), fT=document.getElementById('f-T'),
+      fr=document.getElementById('f-r'), fn=document.getElementById('f-n');
+
+function renderFinale(){
+  const S0=+fS0.value, K=+fK.value, sigma=+fSigma.value, T=+fT.value, r=+fr.value, n=+fn.value;
+  document.getElementById('f-s0-val').textContent='$'+S0;
+  document.getElementById('f-K-val').textContent='$'+K;
+  document.getElementById('f-sigma-val').textContent=(sigma*100).toFixed(0)+'%';
+  document.getElementById('f-T-val').textContent=T.toFixed(2);
+  document.getElementById('f-r-val').textContent=(r*100).toFixed(1)+'%';
+  document.getElementById('f-n-val').textContent=n;
+
+  const bsResult = bsCall(S0,K,r,sigma,T);
+  const crr = crrBinomialCall(S0,K,r,sigma,T,n);
+  document.getElementById('f-bs').textContent = money(bsResult.price);
+  document.getElementById('f-crr').textContent = money(crr);
+  document.getElementById('f-d1d2').textContent = `d1 = ${bsResult.d1.toFixed(3)}, d2 = ${bsResult.d2.toFixed(3)}`;
+
+  const err = Math.abs(bsResult.price-crr);
+  document.getElementById('f-explain').textContent =
+    `At ${n} steps the binomial tree gives $${crr.toFixed(2)} against Black-Scholes' $${bsResult.price.toFixed(2)}, an absolute difference of $${err.toFixed(3)}. ${n<20 ? 'That gap is real at this few steps; drag n up past a hundred to watch it disappear.' : 'Already close enough that the two are effectively interchangeable.'}`;
+}
+[fS0,fK,fSigma,fT,fr,fn].forEach(el=>el.addEventListener('input', renderFinale));
+
+// initial render
+renderP1();
+renderFinale();
+</script>
+</body>
+</html>
